@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --focus: #e74c3c;
+  --focus-light: #fde8e5;
+  --focus-bg: #fff5f5;
+  --break: #27ae60;
+  --break-light: #e8f8ef;
+  --break-bg: #f5fdf8;
+  --text: #2c3e50;
+  --text-light: #7f8c8d;
+  --card: #ffffff;
+  --border: #ecf0f1;
+  --shadow: 0 2px 16px rgba(0,0,0,0.08);
+  --radius: 16px;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: #f0f2f5;
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  transition: background 0.6s;
+}
+
+body.phase-focus { background: #fef0ee; }
+body.phase-break { background: #edf9f2; }
+
+.container {
+  width: 100%;
+  max-width: 720px;
+}
+
+header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+header h1 {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.5px;
+}
+
+header h1 span { font-size: 32px; }
+
+.phase-label {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 4px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  transition: all 0.4s;
+}
+
+.phase-focus .phase-label { background: #fde8e5; color: #c0392b; }
+.phase-break .phase-label { background: #d5f5e3; color: #1e8449; }
+
+/* Main grid */
+.main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+@media (max-width: 640px) {
+  .main { grid-template-columns: 1fr; }
+}
+
+/* Card */
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 24px;
+}
+
+.card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-light);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 16px;
+}
+
+/* Timer */
+.timer-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ring-container {
+  position: relative;
+  width: 220px;
+  height: 220px;
+  margin-bottom: 20px;
+}
+
+.ring-container svg {
+  transform: rotate(-90deg);
+  width: 100%;
+  height: 100%;
+}
+
+.ring-bg {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 6;
+}
+
+.ring-progress {
+  fill: none;
+  stroke: var(--focus);
+  stroke-width: 6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear, stroke 0.4s;
+}
+
+.phase-break .ring-progress { stroke: var(--break); }
+
+.timer-display {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+.timer-display .time {
+  font-size: 48px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -2px;
+  line-height: 1;
+}
+
+.timer-display .time-label {
+  font-size: 12px;
+  color: var(--text-light);
+  margin-top: 4px;
+}
+
+/* Controls */
+.controls {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.btn {
+  border: none;
+  border-radius: 10px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: inherit;
+}
+
+.btn:active { transform: scale(0.96); }
+
+.btn-primary {
+  background: var(--focus);
+  color: #fff;
+}
+
+.btn-primary:hover { background: #c0392b; }
+
+.phase-break .btn-primary { background: var(--break); }
+.phase-break .btn-primary:hover { background: #1e8449; }
+
+.btn-secondary {
+  background: var(--border);
+  color: var(--text);
+}
+
+.btn-secondary:hover { background: #d5dbdb; }
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-light);
+  padding: 8px 14px;
+}
+
+.btn-ghost:hover { background: var(--border); }
+
+/* Duration settings */
+.duration-settings {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--text-light);
+}
+
+.duration-settings label { cursor: pointer; }
+
+.duration-settings input {
+  width: 48px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 6px;
+  text-align: center;
+  font-size: 13px;
+  font-family: inherit;
+  margin-left: 4px;
+}
+
+/* Task list */
+.task-input-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.task-input-row input {
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.task-input-row input:focus { border-color: var(--focus); }
+.phase-break .task-input-row input:focus { border-color: var(--break); }
+
+.task-list {
+  list-style: none;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.task-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s;
+  border: 2px solid transparent;
+}
+
+.task-item:hover { background: #f8f9fa; }
+
+.task-item.active {
+  border-color: var(--focus);
+  background: var(--focus-light);
+}
+
+.phase-break .task-item.active {
+  border-color: var(--break);
+  background: var(--break-light);
+}
+
+.task-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #bdc3c7;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.task-item.active .task-dot {
+  border-color: var(--focus);
+  background: var(--focus);
+}
+
+.phase-break .task-item.active .task-dot {
+  border-color: var(--break);
+  background: var(--break);
+}
+
+.task-item.active .task-dot::after {
+  content: '';
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.task-title {
+  flex: 1;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-pomos {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--focus);
+  flex-shrink: 0;
+  background: var(--focus-light);
+  padding: 3px 10px;
+  border-radius: 12px;
+}
+
+.phase-break .task-pomos { color: var(--break); background: var(--break-light); }
+
+.task-add-pomo {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: var(--focus);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.task-add-pomo:hover { background: #c0392b; transform: scale(1.1); }
+
+.phase-break .task-add-pomo { background: var(--break); }
+.phase-break .task-add-pomo:hover { background: #1e8449; }
+
+.task-delete {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: #bdc3c7;
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.2s;
+}
+
+.task-delete:hover { background: #fde8e5; color: #e74c3c; }
+
+.empty-tasks {
+  text-align: center;
+  color: #bdc3c7;
+  font-size: 13px;
+  padding: 30px 0;
+}
+
+/* Stats bar */
+.stats-bar {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 20px;
+  padding: 16px 20px;
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  flex-wrap: wrap;
+}
+
+.stat-item {
+  text-align: center;
+}
+
+.stat-num {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.stat-label {
+  font-size: 11px;
+  color: var(--text-light);
+  margin-top: 3px;
+}
+
+.chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 40px;
+  flex: 1;
+  min-width: 140px;
+  justify-content: center;
+}
+
+.chart-bar {
+  flex: 1;
+  max-width: 28px;
+  background: #e8e8e8;
+  border-radius: 4px 4px 0 0;
+  min-height: 4px;
+  transition: height 0.4s;
+  position: relative;
+}
+
+.chart-bar.filled { background: var(--focus); }
+
+.chart-bar.today { background: var(--focus); box-shadow: 0 0 0 2px rgba(231,76,60,0.3); }
+
+/* Notification permission prompt */
+.permission-hint {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-light);
+  margin-top: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.permission-hint.hidden { display: none; }
+</style>
+</head>
+<body class="phase-focus">
+
+<div class="container">
+  <header>
+    <h1><span>&#127813;</span> 番茄钟</h1>
+    <div class="phase-label" id="phaseLabel">专注</div>
+  </header>
+
+  <div class="main">
+    <!-- Timer Card -->
+    <div class="card timer-section">
+      <div class="ring-container">
+        <svg viewBox="0 0 220 220">
+          <circle class="ring-bg" cx="110" cy="110" r="100"/>
+          <circle class="ring-progress" id="ringProgress" cx="110" cy="110" r="100"
+                  stroke-dasharray="628.32" stroke-dashoffset="0"/>
+        </svg>
+        <div class="timer-display">
+          <div class="time" id="timerDisplay">25:00</div>
+          <div class="time-label" id="timerLabel">就绪</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn btn-primary" id="btnStart" onclick="toggleTimer()">开始</button>
+        <button class="btn btn-secondary" id="btnSkip" onclick="skipPhase()">跳过</button>
+        <button class="btn btn-ghost" id="btnReset" onclick="resetTimer()">重置</button>
+      </div>
+
+      <div class="duration-settings">
+        <label>专注 <input type="number" id="focusMinutes" value="25" min="1" max="60" onchange="updateDurations()"></label>
+        <label>休息 <input type="number" id="breakMinutes" value="5" min="1" max="30" onchange="updateDurations()"></label>
+      </div>
+
+      <div class="permission-hint hidden" id="permissionHint" onclick="requestNotificationPermission()">
+        开启桌面通知
+      </div>
+    </div>
+
+    <!-- Task Card -->
+    <div class="card">
+      <div class="card-title">任务列表</div>
+      <div class="task-input-row">
+        <input type="text" id="taskInput" placeholder="添加任务..." onkeydown="if(event.key==='Enter')addTask()">
+        <button class="btn btn-primary" onclick="addTask()">+</button>
+      </div>
+      <ul class="task-list" id="taskList"></ul>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-bar" id="statsBar">
+    <div class="stat-item">
+      <div class="stat-num" id="statToday">0</div>
+      <div class="stat-label">今日</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" id="statWeek">0</div>
+      <div class="stat-label">本周</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" id="statTotal">0</div>
+      <div class="stat-label">总计</div>
+    </div>
+    <div class="chart" id="chart"></div>
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────
+const RING_CIRCUMFERENCE = 2 * Math.PI * 100; // ~628.32
+
+let state = {
+  phase: 'focus',        // 'focus' | 'break'
+  remainingSeconds: 25 * 60,
+  totalSeconds: 25 * 60,
+  activeTaskId: null,
+  running: false,
+};
+
+let tasks = [];
+let history = [];
+let timerInterval = null;
+
+// ── Persistence ────────────────────────────────────────
+function saveAll() {
+  localStorage.setItem('pomodoro_tasks', JSON.stringify(tasks));
+  localStorage.setItem('pomodoro_history', JSON.stringify(history));
+}
+
+function saveState() {
+  localStorage.setItem('pomodoro_state', JSON.stringify({
+    phase: state.phase,
+    remainingSeconds: state.remainingSeconds,
+    totalSeconds: state.totalSeconds,
+    activeTaskId: state.activeTaskId,
+    running: false, // never resume running on reload
+    startedAt: state.running ? Date.now() : null,
+  }));
+}
+
+function loadData() {
+  try {
+    tasks = JSON.parse(localStorage.getItem('pomodoro_tasks')) || [];
+    history = JSON.parse(localStorage.getItem('pomodoro_history')) || [];
+  } catch (e) {
+    tasks = [];
+    history = [];
+  }
+
+  // Migrate old history entries without duration
+  history.forEach(h => { if (!h.duration) h.duration = 25; });
+
+  try {
+    const saved = JSON.parse(localStorage.getItem('pomodoro_state'));
+    if (saved) {
+      state.phase = saved.phase || 'focus';
+      state.activeTaskId = saved.activeTaskId || null;
+      state.running = false;
+
+      // Restore time, but if it was running, reset to full duration
+      if (saved.running && saved.startedAt) {
+        const elapsed = Math.floor((Date.now() - saved.startedAt) / 1000);
+        const remaining = Math.max(0, saved.remainingSeconds - elapsed);
+        if (remaining > 0 && remaining < saved.totalSeconds) {
+          state.remainingSeconds = remaining;
+        } else {
+          state.remainingSeconds = saved.totalSeconds || state.totalSeconds;
+        }
+      } else {
+        state.remainingSeconds = saved.remainingSeconds || state.totalSeconds;
+        state.totalSeconds = saved.totalSeconds || state.totalSeconds;
+      }
+    }
+  } catch (e) {
+    // ignore
+  }
+}
+
+// ── Timer Logic ────────────────────────────────────────
+function getMinutes(key) {
+  const el = document.getElementById(key);
+  const v = parseInt(el.value, 10);
+  return (v > 0 && v <= 120) ? v : (key === 'focusMinutes' ? 25 : 5);
+}
+
+function updateDurations() {
+  const fm = getMinutes('focusMinutes');
+  const bm = getMinutes('breakMinutes');
+  if (state.phase === 'focus') {
+    state.totalSeconds = fm * 60;
+    if (!state.running) state.remainingSeconds = state.totalSeconds;
+  } else {
+    state.totalSeconds = bm * 60;
+    if (!state.running) state.remainingSeconds = state.totalSeconds;
+  }
+  updateDisplay();
+  saveState();
+}
+
+function toggleTimer() {
+  if (state.running) {
+    pauseTimer();
+  } else {
+    startTimer();
+  }
+}
+
+function startTimer() {
+  if (state.remainingSeconds <= 0) {
+    // Reset if finished
+    state.remainingSeconds = state.totalSeconds;
+  }
+  state.running = true;
+  document.getElementById('btnStart').textContent = '暂停';
+  document.getElementById('timerLabel').textContent = state.phase === 'focus' ? '专注中...' : '休息中...';
+  saveState();
+
+  const startTime = Date.now();
+  const startRemaining = state.remainingSeconds;
+
+  timerInterval = setInterval(() => {
+    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+    state.remainingSeconds = Math.max(0, startRemaining - elapsed);
+    updateDisplay();
+
+    if (state.remainingSeconds <= 0) {
+      completePhase();
+    }
+  }, 200);
+}
+
+function pauseTimer() {
+  state.running = false;
+  clearInterval(timerInterval);
+  timerInterval = null;
+  document.getElementById('btnStart').textContent = '开始';
+  document.getElementById('timerLabel').textContent = '已暂停';
+  saveState();
+}
+
+function completePhase() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+  state.running = false;
+
+  if (state.phase === 'focus') {
+    // Record completed pomodoro
+    const task = tasks.find(t => t.id === state.activeTaskId);
+    const taskTitle = task ? task.title : '未命名';
+    history.push({
+      id: generateId(),
+      taskId: state.activeTaskId,
+      taskTitle: taskTitle,
+      type: 'focus',
+      duration: Math.round(state.totalSeconds / 60),
+      completedAt: Date.now(),
+    });
+
+    // Increment task pomodoro count
+    if (task) {
+      task.pomodoros = (task.pomodoros || 0) + 1;
+    }
+
+    saveAll();
+    notify('时间到！休息一下吧。', '专注阶段完成');
+    switchToBreak();
+  } else {
+    notify('休息结束！开始新的番茄。', '休息阶段完成');
+    switchToFocus();
+  }
+
+  state.remainingSeconds = state.totalSeconds;
+  document.getElementById('btnStart').textContent = '开始';
+  document.getElementById('timerLabel').textContent = '就绪';
+  updateAll();
+  saveState();
+}
+
+function skipPhase() {
+  if (state.running) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+    state.running = false;
+  }
+
+  if (state.phase === 'focus') {
+    switchToBreak();
+  } else {
+    switchToFocus();
+  }
+  state.remainingSeconds = state.totalSeconds;
+  document.getElementById('btnStart').textContent = '开始';
+  document.getElementById('timerLabel').textContent = '就绪';
+  updateAll();
+  saveState();
+}
+
+function resetTimer() {
+  if (state.running) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+    state.running = false;
+  }
+  const fm = getMinutes('focusMinutes');
+  state.phase = 'focus';
+  state.totalSeconds = fm * 60;
+  state.remainingSeconds = state.totalSeconds;
+  state.activeTaskId = null;
+  document.getElementById('btnStart').textContent = '开始';
+  document.getElementById('timerLabel').textContent = '就绪';
+  updateAll();
+  saveState();
+}
+
+function switchToFocus() {
+  state.phase = 'focus';
+  state.totalSeconds = getMinutes('focusMinutes') * 60;
+  document.body.className = 'phase-focus';
+  document.getElementById('phaseLabel').textContent = '专注';
+  document.getElementById('focusMinutes').value = getMinutes('focusMinutes');
+}
+
+function switchToBreak() {
+  state.phase = 'break';
+  state.totalSeconds = getMinutes('breakMinutes') * 60;
+  document.body.className = 'phase-break';
+  document.getElementById('phaseLabel').textContent = '休息';
+  document.getElementById('breakMinutes').value = getMinutes('breakMinutes');
+}
+
+// ── Display ────────────────────────────────────────────
+function updateDisplay() {
+  const mins = Math.floor(state.remainingSeconds / 60);
+  const secs = state.remainingSeconds % 60;
+  document.getElementById('timerDisplay').textContent =
+    String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+
+  // Update ring
+  const progress = state.remainingSeconds / state.totalSeconds;
+  const offset = RING_CIRCUMFERENCE * (1 - progress);
+  document.getElementById('ringProgress').style.strokeDashoffset = offset;
+}
+
+function updateAll() {
+  updateDisplay();
+  renderTasks();
+  renderStats();
+}
+
+// ── Tasks ──────────────────────────────────────────────
+function generateId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function addTask() {
+  const input = document.getElementById('taskInput');
+  const title = input.value.trim();
+  if (!title) return;
+  tasks.push({ id: generateId(), title, pomodoros: 0, createdAt: Date.now() });
+  input.value = '';
+  saveAll();
+  renderTasks();
+}
+
+function deleteTask(id) {
+  if (state.activeTaskId === id) state.activeTaskId = null;
+  tasks = tasks.filter(t => t.id !== id);
+  saveAll();
+  saveState();
+  renderTasks();
+}
+
+function selectTask(id) {
+  state.activeTaskId = state.activeTaskId === id ? null : id;
+  saveState();
+  renderTasks();
+}
+
+function addPomodoroToTask(id, e) {
+  e.stopPropagation();
+  const task = tasks.find(t => t.id === id);
+  if (task) {
+    task.pomodoros = (task.pomodoros || 0) + 1;
+    // Also record in history
+    history.push({
+      id: generateId(),
+      taskId: id,
+      taskTitle: task.title,
+      type: 'focus',
+      duration: getMinutes('focusMinutes'),
+      completedAt: Date.now(),
+    });
+    saveAll();
+    renderTasks();
+    renderStats();
+  }
+}
+
+function renderTasks() {
+  const list = document.getElementById('taskList');
+  if (tasks.length === 0) {
+    list.innerHTML = '<div class="empty-tasks">暂无任务 — 在上方添加</div>';
+    return;
+  }
+
+  list.innerHTML = tasks.map(t => `
+    <li class="task-item${state.activeTaskId === t.id ? ' active' : ''}" onclick="selectTask('${t.id}')">
+      <div class="task-dot"></div>
+      <span class="task-title">${escapeHtml(t.title)}</span>
+      <span class="task-pomos">&#127813; ${t.pomodoros || 0}</span>
+      <button class="task-add-pomo" onclick="addPomodoroToTask('${t.id}', event)" title="+1 番茄">+</button>
+      <button class="task-delete" onclick="event.stopPropagation();deleteTask('${t.id}')" title="删除">&times;</button>
+    </li>
+  `).join('');
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ── Stats ──────────────────────────────────────────────
+function renderStats() {
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const weekStart = todayStart - now.getDay() * 86400000;
+
+  const todayCount = history.filter(h => h.completedAt >= todayStart).length;
+  const weekCount = history.filter(h => h.completedAt >= weekStart).length;
+  const totalCount = history.length;
+
+  document.getElementById('statToday').textContent = todayCount;
+  document.getElementById('statWeek').textContent = weekCount;
+  document.getElementById('statTotal').textContent = totalCount;
+
+  // 7-day chart
+  const chart = document.getElementById('chart');
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const dayStart = todayStart - i * 86400000;
+    const dayEnd = dayStart + 86400000;
+    days.push(history.filter(h => h.completedAt >= dayStart && h.completedAt < dayEnd).length);
+  }
+  const maxVal = Math.max(...days, 1);
+
+  chart.innerHTML = days.map((count, i) => {
+    const height = Math.max(4, Math.round((count / maxVal) * 40));
+    const isToday = i === 6;
+    const cls = count > 0 ? (isToday ? 'chart-bar today' : 'chart-bar filled') : 'chart-bar';
+    return `<div class="${cls}" style="height:${height}px" title="${count} 个番茄"></div>`;
+  }).join('');
+}
+
+// ── Notifications ──────────────────────────────────────
+function notify(body, title) {
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'granted') {
+    new Notification(title || '番茄钟', { body, icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🍅</text></svg>' });
+  } else if (Notification.permission === 'default') {
+    document.getElementById('permissionHint').classList.remove('hidden');
+  }
+}
+
+function requestNotificationPermission() {
+  if (!('Notification' in window)) return;
+  Notification.requestPermission().then(perm => {
+    if (perm === 'granted') {
+      document.getElementById('permissionHint').classList.add('hidden');
+    }
+  });
+}
+
+// Check notification support on load
+function checkNotificationSupport() {
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'default') {
+    document.getElementById('permissionHint').classList.remove('hidden');
+  }
+}
+
+// ── Init ───────────────────────────────────────────────
+function init() {
+  loadData();
+  document.getElementById('focusMinutes').value = state.phase === 'focus'
+    ? Math.round(state.totalSeconds / 60)
+    : 25;
+  document.getElementById('breakMinutes').value = state.phase === 'break'
+    ? Math.round(state.totalSeconds / 60)
+    : 5;
+
+  if (state.phase === 'focus') {
+    document.body.className = 'phase-focus';
+  } else {
+    document.body.className = 'phase-break';
+  }
+
+  updateAll();
+  checkNotificationSupport();
+}
+
+// Save state before leaving
+window.addEventListener('beforeunload', () => {
+  if (state.running) {
+    pauseTimer();
+  }
+  saveState();
+  saveAll();
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); toggleTimer(); }
+  if (e.code === 'KeyS') skipPhase();
+  if (e.code === 'KeyR') resetTimer();
+});
+
+init();
+</script>
+</body>
+</html>
